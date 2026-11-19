@@ -13,6 +13,15 @@
   ],
   "preferences": [
     {
+      "name": "readXML",
+      "title": "Read the XML format",
+      "description": "Use the XML format of RDM's address book to get connections",
+      "type": "checkbox",
+      "label": "Read XML",
+      "required": false,
+      "default": false
+    },
+    {
       "name": "showFolders",
       "title": "Show Folders",
       "description": "Show folders as separate navigable items in the connection list",
@@ -45,7 +54,15 @@
       "name": "search-connections",
       "title": "Remote Desktop Manager Connections",
       "description": "Search and open connections from Remote Desktop Manager",
-      "mode": "view"
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Connection",
+          "type": "text",
+          "required": false
+        }
+      ]
     }
   ],
   "dependencies": {

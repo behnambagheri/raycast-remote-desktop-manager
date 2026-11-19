@@ -2,8 +2,10 @@ import {
   Action,
   ActionPanel,
   Color,
+  environment,
   getPreferenceValues,
   Icon,
+  LaunchProps,
   List,
   showToast,
   Toast,
@@ -17,11 +19,12 @@ import { useMemo, useState } from "react";
 
 const execFileAsync = promisify(execFile);
 const databasePath = `${homedir()}/Library/Application Support/com.devolutions.remotedesktopmanager/Connections.db`;
+const xmlDatabasePath = `${homedir()}/Library/Application Support/com.devolutions.remotedesktopmanager/Connections.xml`;
 type Connection = {
   id: string;
   name: string;
   groupName: string;
-  connectionType: number;
+  connectionType: number | string; // number from SQLite, name (e.g. "Group") from XML
   isFolder: boolean;
   lastUsed: string | null;
 };
@@ -32,28 +35,63 @@ function guidFromHex(hex: string): string {
 }
 
 async function loadConnections(): Promise<Connection[]> {
-  // Type 25 records are folder nodes. Keep them to reconstruct the tree, but do not display them as connections.
-  const query = `SELECT lower(hex(c.ID)) || char(9) || coalesce(c.Name, '') || char(9) || coalesce(c.GroupName, '') || char(9) || coalesce(c.ConnectionType, 0) || char(9) || coalesce((SELECT max(coalesce(l.StartDateTime, l.EndDateTime)) FROM ConnectionLog l WHERE l.ConnectionID = c.ID), '') FROM Connections c WHERE c.Name IS NOT NULL AND c.Name != '[Root]' ORDER BY c.GroupName, c.Name;`;
-  const result = await execFileAsync("/usr/bin/sqlite3", [
-    "-noheader",
-    databasePath,
-    query,
-  ]);
-  return result.stdout
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      const [id, name, groupName, connectionType, lastUsed] = line.split("\t");
-      return {
-        id: guidFromHex(id),
-        name,
-        groupName,
-        connectionType: Number(connectionType),
-        isFolder: Number(connectionType) === 25,
-        lastUsed: lastUsed || null,
-      };
-    });
+  const { readXML } = getPreferenceValues<Preferences.SearchConnections>();
+  if (!readXML) {
+    // Type 25 records are folder nodes. Keep them to reconstruct the tree, but do not display them as connections.
+    const query = `SELECT lower(hex(c.ID)) || char(9) || coalesce(c.Name, '') || char(9) || coalesce(c.GroupName, '') || char(9) || coalesce(c.ConnectionType, 0) || char(9) || coalesce((SELECT max(coalesce(l.StartDateTime, l.EndDateTime)) FROM ConnectionLog l WHERE l.ConnectionID = c.ID), '') FROM Connections c WHERE c.Name IS NOT NULL AND c.Name != '[Root]' ORDER BY c.GroupName, c.Name;`;
+    const result = await execFileAsync("/usr/bin/sqlite3", [
+      "-noheader",
+      databasePath,
+      query,
+    ]);
+    return result.stdout
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [id, name, groupName, connectionType, lastUsed] =
+          line.split("\t");
+        return {
+          id: guidFromHex(id),
+          name,
+          groupName,
+          connectionType: Number(connectionType),
+          isFolder: Number(connectionType) === 25,
+          lastUsed: lastUsed || null,
+        };
+      });
+  } else {
+    // The stylesheet lives in assets/ and is passed as a file path. Feeding it through
+    // stdin needs result.child, which Tinycast's execFile doesn't provide.
+    const result = execFileAsync(
+      "/usr/bin/xsltproc",
+      [`${environment.assetsPath}/connections.xsl`, xmlDatabasePath],
+      { maxBuffer: 50 * 1024 * 1024 },
+    );
+    try {
+      return (await result).stdout
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => {
+          const [id, name, groupName, connectionType, lastUsed] =
+            line.split("\t"); // making UpdateDateTime to lastUsed just to stick with convention
+          return {
+            id: id,
+            name,
+            groupName,
+            connectionType: connectionType,
+            isFolder: connectionType === "Group",
+            lastUsed: lastUsed || null,
+          };
+        });
+    } catch (error) {
+      const err = error as { message: string; code: number; stderr: string };
+      throw new Error(
+        `xsltproc exited ${err.code}: ${err.stderr?.trim() ?? err.message}`,
+      );
+    }
+  }
 }
 
 function connectionUrl(connection: Connection): string {
@@ -275,12 +313,15 @@ function FolderView({
   );
 }
 
-export default function SearchConnections() {
+export default function SearchConnections(
+  props: LaunchProps<{ arguments: Arguments.SearchConnections }>,
+) {
   const { data, isLoading, revalidate } = usePromise(loadConnections);
   const { push } = useNavigation();
   const { showFolders, showRecent, showRecentAtStart } =
     getPreferenceValues<Preferences.SearchConnections>();
-  const [searchText, setSearchText] = useState("");
+  // Start with whatever was typed into the launcher's argument field (Tab in Raycast/Tinycast).
+  const [searchText, setSearchText] = useState(props.arguments?.query ?? "");
   const connections = data ?? [];
   const allFolders = useMemo(
     () =>
@@ -356,6 +397,7 @@ export default function SearchConnections() {
     <List
       isLoading={isLoading}
       searchBarPlaceholder="Search RDM connections"
+      searchText={searchText}
       throttle
       onSearchTextChange={setSearchText}
     >
