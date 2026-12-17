@@ -13,6 +13,31 @@
   ],
   "preferences": [
     {
+      "name": "useCustomDatabase",
+      "title": "Connections Database",
+      "description": "When unchecked, the default ~/Library/Application Support/com.devolutions.remotedesktopmanager/Connections.db is used. Check to use the file selected below.",
+      "type": "checkbox",
+      "label": "Use custom Connections.db",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "databasePath",
+      "title": "Custom Connections.db",
+      "description": "Only used when \"Use custom Connections.db\" is checked.",
+      "type": "file",
+      "required": false
+    },
+    {
+      "name": "enableIpSearch",
+      "title": "Search by IP Address",
+      "description": "Also match the search text against each connection's host name or IP address",
+      "type": "checkbox",
+      "label": "Search by IP address / host",
+      "required": false,
+      "default": true
+    },
+    {
       "name": "showFolders",
       "title": "Show Folders",
       "description": "Show folders as separate navigable items in the connection list",
@@ -49,8 +74,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.100.0",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^1.100.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.0",
