@@ -8,6 +8,12 @@
 /* eslint-disable @typescript-eslint/ban-types */
 
 type ExtensionPreferences = {
+  /** Connections Database - When unchecked, the default ~/Library/Application Support/com.devolutions.remotedesktopmanager/Connections.db is used. Check to use the file selected below. */
+  "useCustomDatabase": boolean,
+  /** Custom Connections.db - Only used when "Use custom Connections.db" is checked. */
+  "databasePath"?: string,
+  /** Search by IP Address - Also match the search text against each connection's host name or IP address */
+  "enableIpSearch": boolean,
   /** Show Folders - Show folders as separate navigable items in the connection list */
   "showFolders": boolean,
   /** Show Recent - Show recently used connections in a separate Recent section */
